@@ -41,7 +41,7 @@ def dbscan(points, eps, min_samples):
                 labels[neighbor_index] = cluster_id
                 continue
 
-            if labels[i] != 0:
+            if labels[neighbor_index] != 0:
                 continue
 
             labels[neighbor_index] = cluster_id
