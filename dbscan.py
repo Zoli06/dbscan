@@ -1,53 +1,72 @@
-import math
+from collections import deque
 
 import numpy as np
 
-def distance(point_a, point_b):
-    x1, y1 = point_a
-    x2, y2 = point_b
 
-    return math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2)
+def get_neighbors(points, point_index, eps):
+    # distance from the chosen point to ALL points at once
+    distances = np.sqrt(((points - points[point_index]) ** 2).sum(axis=1))
 
-def get_neighbours(points, i, eps):
-    neighbors = []
-    for j in range(len(points)):
-        if distance(points[i], points[j]) <= eps:
-            neighbors.append(j)
-    return neighbors
+    # indices of the points that are close enough (the point itself included)
+    return np.flatnonzero(distances <= eps).tolist()
+
 
 def dbscan(points, eps, min_samples):
+    points = np.asarray(points, dtype=float)
     labels = [0] * len(points)
+
+    # 0 = unvisited
+    # -1 = noise
+    # positive number = cluster ID
 
     cluster_id = 0
 
-    for i in range(len(points)):
-        if labels[i] != 0:
+    for point_index in range(len(points)):
+
+        # Skip points that were already processed
+        if labels[point_index] != 0:
             continue
 
-        neighbors = get_neighbours(points, i, eps)
+        neighbors = get_neighbors(
+            points,
+            point_index,
+            eps
+        )
 
+        # Not enough neighbors: probably noise
         if len(neighbors) < min_samples:
-            labels[i] = -1
+            labels[point_index] = -1
             continue
 
+        # We found a new cluster
         cluster_id += 1
-        labels[i] = cluster_id
 
-        queue = list(neighbors)
+        labels[point_index] = cluster_id
+
+        # Start expanding the cluster
+        queue = deque(neighbors)
+
         while queue:
-            neighbor_index = queue.pop(0)
+            neighbor_index = queue.popleft()
 
+            # A previously classified noise point
+            # can become a border point
             if labels[neighbor_index] == -1:
                 labels[neighbor_index] = cluster_id
-                continue
 
+            # Already visited: don't expand it again
             if labels[neighbor_index] != 0:
                 continue
 
             labels[neighbor_index] = cluster_id
 
-            neighbor_neighbors = get_neighbours(points, neighbor_index, eps)
+            neighbor_neighbors = get_neighbors(
+                points,
+                neighbor_index,
+                eps
+            )
 
+            # Core points expand the cluster
             if len(neighbor_neighbors) >= min_samples:
                 queue.extend(neighbor_neighbors)
 

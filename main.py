@@ -1,6 +1,6 @@
 """DBSCAN playground: every M5+ earthquake of 2025 (USGS data) on a world map.
 
-    python main.py                       interactive: sliders + Run button + click a point
+    python main.py                       interactive: sliders + click a point
     python main.py --save out.png        no window, just save a picture
 """
 import argparse
@@ -11,7 +11,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Circle
-from matplotlib.widgets import Button, Slider
+from matplotlib.widgets import Slider
 
 from dbscan import dbscan
 
@@ -61,9 +61,8 @@ class Playground:
                                  "eps (circle size, degrees)", 0.5, 10, valinit=eps, valstep=0.1)
         self.min_slider = Slider(self.fig.add_axes([0.15, 0.04, 0.7, 0.03]),
                                  "min_pts (crowd size)", 2, 40, valinit=min_pts, valstep=1)
-        # the pure-Python dbscan takes seconds, so it only runs when the button is pressed
-        self.run_button = Button(self.fig.add_axes([0.88, 0.04, 0.09, 0.08]), "Run DBSCAN")
-        self.run_button.on_clicked(self.run)
+        self.eps_slider.on_changed(self.update)
+        self.min_slider.on_changed(self.update)
         self.fig.canvas.mpl_connect("button_press_event", self.on_click)
         self.update()
 
@@ -78,7 +77,7 @@ class Playground:
     def match_colors(self):
         """Give each cluster the colour of the previous cluster it overlaps most.
 
-        So a cluster that survives a new run keeps its colour; a brand-new
+        So a cluster that survives a slider move keeps its colour; a brand-new
         cluster gets a colour nobody has used yet.
         """
         overlaps = []                                  # (shared points, new cluster, old colour)
@@ -101,14 +100,9 @@ class Playground:
             new_colors[self.labels == cluster] = chosen[cluster]
         self.point_color = new_colors
 
-    def run(self, _=None):
-        self.ax.set_title("thinking...")
-        self.fig.canvas.draw()
-        self.update()
-
-    def update(self):
+    def update(self, _=None):
         self.used_eps, self.used_min = self.eps, self.min_pts   # settings of this run
-        self.labels = np.array(dbscan(self.points.tolist(), self.used_eps, self.used_min))
+        self.labels = np.array(dbscan(self.points, self.used_eps, self.used_min))
         self.is_core = (self.dist <= self.used_eps).sum(axis=1) >= self.used_min
         self.match_colors()
         noise = self.labels == NOISE
